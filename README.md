@@ -5,9 +5,14 @@
 ![iOS 15+](https://img.shields.io/badge/iOS-15%2B-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-A lightweight analytics event queue for iOS. Buffers events in memory, flushes
-in batches, persists unsent events to disk, and retries with exponential
-backoff — all behind a three-symbol API.
+**EventPipe is a small Swift library that gets analytics events from your iOS
+app to your server without losing them, without slowing your app down, and
+without making you think about it.**
+
+You call `track("something_happened")`. EventPipe takes it from there:
+buffers it, writes it to disk, batches it up, sends it, retries if the network
+is bad, and flushes before the app goes to sleep. Three public symbols, zero
+dependencies, about 156 KB in your binary.
 
 ```swift
 import EventPipeKit
@@ -18,21 +23,82 @@ let pipe = EventPipe(
 )
 
 pipe.track("screen_view", properties: ["screen": "home"])
-
-await pipe.flush() // usually unnecessary; see below
 ```
 
-That is the entire public surface: `init`, `track`, `flush`.
+That's genuinely the whole thing you need to learn. The rest of this README
+explains *why* it exists and what it's doing for you underneath.
 
-Works identically in SwiftUI-lifecycle and UIKit-lifecycle apps — EventPipe
-has no UI and no lifecycle requirements beyond "keep the instance alive".
-A full SwiftUI wiring example (App-owned instance passed via the
-environment) is in the DocC Getting Started article; the sample app in
-`Examples/` is SwiftUI.
+---
 
-## Installation
+## The problem
 
-### Swift Package Manager
+Every app wants to know what its users are doing. So you add analytics. And
+the first version is always the same: when something happens, fire an HTTP
+request.
+
+That works for about a week. Then you notice:
+
+- **You're making hundreds of tiny network calls.** Each tap, each screen
+  view, each scroll — a separate request. It drains the battery, hammers your
+  backend, and the radio never gets to sleep.
+- **Events just vanish.** The user is on the subway, the request fails, and
+  that event is gone forever. Your funnel numbers are wrong and you don't
+  even know by how much.
+- **The app gets killed mid-send.** iOS suspends or terminates your app
+  whenever it likes. Whatever was "about to be sent" is lost.
+- **Your UI hiccups.** Somebody did the JSON encoding or the disk write on the
+  main thread. Now `track()` has a cost, and people start avoiding it, and
+  now your data has holes in it.
+- **Retries go wrong.** A naive retry loop hammers a struggling server into
+  the ground, or retries forever, or gives up too early — and nobody is told.
+
+So you build a queue. Then a persistence layer for the queue. Then batching.
+Then retry with backoff. Then background-flush. Then thread safety. And now
+you've written an analytics SDK — except it lives in one file in your app,
+has no tests, and the person who wrote it left.
+
+The alternative is a big third-party analytics SDK, which solves these
+problems but also brings its own dashboard, its own vendor lock-in, swizzled
+methods, singletons, and a binary-size bill you didn't ask for.
+
+## The idea
+
+EventPipe sits in the gap between those two options. It's **just the
+pipe** — the boring, hard-to-get-right plumbing between `track()` and your
+endpoint — and nothing else.
+
+The design rules were:
+
+1. **The caller should never pay for it.** `track()` has to be cheap enough
+   that nobody hesitates to call it. Internally, events go through an
+   `AsyncStream` into an actor; the call site only does a synchronous, ordered
+   `yield` and returns. 1,000 calls take a few milliseconds.
+2. **Nothing should be lost, ever.** The pending queue is rewritten
+   atomically to disk every time it changes. If the app is killed, the queue
+   is reloaded on next launch and delivery resumes. Events leave disk only
+   after the server has actually accepted them.
+3. **Send in batches, not a firehose.** Events accumulate and ship when a
+   batch fills up, when a timer fires, or when the app is backgrounded.
+4. **Failures must be loud and bounded.** Retries use full-jitter
+   exponential backoff with a cap. After `maxRetryAttempts`, the batch is
+   dropped — and that drop is reported to you as a typed error. Nothing fails
+   silently.
+5. **You own it.** No singletons, no method swizzling, no `+load`, no
+   main-thread assumptions, no hidden global state. You create the instance,
+   you decide where it lives, you decide when it dies.
+6. **It shouldn't care what your server looks like.** EventPipe POSTs a
+   plain JSON array of events to a URL you give it. Point it at your own
+   backend, a proxy, or anything that accepts JSON.
+
+Everything in the library is a consequence of those six rules.
+
+---
+
+## The SDK
+
+### Installation
+
+**Swift Package Manager**
 
 ```swift
 dependencies: [
@@ -42,26 +108,51 @@ dependencies: [
 
 Or in Xcode: **File → Add Package Dependencies…** and paste the repo URL.
 
-### CocoaPods
+**CocoaPods**
 
 ```ruby
 pod 'EventPipe', '~> 0.1'
 ```
 
-## What it guarantees
+### The public API
 
-| Guarantee | How |
+There are exactly three things:
+
+| Symbol | What it does |
 | --- | --- |
-| `track()` never blocks the caller | Events funnel through an `AsyncStream` into an actor; the call site only pays for an ordered, synchronous `yield`. |
-| Nothing is lost across app termination | The pending queue is rewritten atomically to disk on every change and reloaded on the next launch. |
-| Delivery failures don't spin | Full-jitter exponential backoff, capped, with a hard drop after `maxRetryAttempts`. Drops are reported, never silent. |
-| Backgrounding flushes | On iOS, `didEnterBackground` triggers a flush under a background task assertion. |
-| Thread-safe | Callable from any queue. The test suite hammers it from 8 queues concurrently and runs clean under the Thread Sanitizer. |
-| Host stays in control | No singletons, no swizzling, no `+load`, no main-thread assumptions. You create it, you own its lifetime. |
+| `EventPipe(endpoint:configuration:)` | Creates a pipe pointed at your collection URL. Loads any unsent events left over from a previous launch. |
+| `track(_ name: String, properties:)` | Records an event. Returns immediately. Safe to call from any thread. |
+| `flush() async` | Forces a delivery attempt right now. You almost never need it (see below). |
 
-## Configuration
+EventPipe has no UI and no lifecycle hooks beyond "keep the instance alive",
+so it works the same in SwiftUI and UIKit apps. A full SwiftUI wiring example
+(App-owned instance passed through the environment) is in the DocC Getting
+Started article, and there's a SwiftUI sample app in `Examples/`.
 
-Everything tunable lives in `EventPipeConfiguration`:
+### What goes over the wire
+
+Batches are POSTed as JSON:
+
+```json
+{
+  "events": [
+    {
+      "id": "…",
+      "name": "screen_view",
+      "timestamp": "…",
+      "properties": { "screen": "home" }
+    }
+  ]
+}
+```
+
+Each event gets a UUID `id` that stays the same across retries, so your
+backend can deduplicate if a batch ever arrives twice.
+
+### Configuration
+
+Everything tunable lives in `EventPipeConfiguration`. The defaults are
+sensible; override only what you need:
 
 ```swift
 var config = EventPipeConfiguration.default
@@ -77,36 +168,66 @@ config.onError = { error in
 let pipe = EventPipe(endpoint: endpoint, configuration: config)
 ```
 
-Events are POSTed as JSON:
+| Field | Meaning |
+| --- | --- |
+| `batchSize` | Send when this many events are waiting. |
+| `flushInterval` | Send at least this often (seconds), even if the batch isn't full. |
+| `maxRetryAttempts` | Give up on a batch after this many consecutive failures. |
+| `retryBaseDelay` / `retryMaxDelay` | Bounds for the exponential backoff. |
+| `maxQueuedEvents` | Hard cap on the on-disk queue, so it can't grow forever during a long outage. |
+| `storageDirectory` | Where the queue lives on disk. Defaults to a directory derived from the endpoint. |
+| `onError` | Your hook for every failure. Set this. Seriously. |
 
-```json
-{ "events": [ { "id": "…", "name": "screen_view", "timestamp": "…", "properties": { "screen": "home" } } ] }
-```
+### What it guarantees
 
-## When do I call `flush()`?
+| Guarantee | How |
+| --- | --- |
+| `track()` never blocks the caller | Events funnel through an `AsyncStream` into an actor; the call site only pays for an ordered, synchronous `yield`. |
+| Nothing is lost across app termination | The pending queue is rewritten atomically to disk on every change and reloaded on the next launch. |
+| Delivery failures don't spin | Full-jitter exponential backoff, capped, with a hard drop after `maxRetryAttempts`. Drops are reported, never silent. |
+| Backgrounding flushes | On iOS, `didEnterBackground` triggers a flush under a background task assertion (with an expiration handler, so it can't hang the watchdog). |
+| Thread-safe | Callable from any queue. The test suite hammers it from 8 queues concurrently and runs clean under the Thread Sanitizer. |
+| Host stays in control | No singletons, no swizzling, no `+load`, no main-thread assumptions. You create it, you own its lifetime. |
+
+### When do I call `flush()`?
 
 Mostly never. Batches ship automatically when `batchSize` is reached, every
 `flushInterval` seconds, and when the app enters the background. Call it
-manually only when you need a synchronization point — e.g. right before
-logout, or in tests.
+manually only when you need a synchronization point — right before logout,
+for example, or in tests.
 
 `flush()` never throws and never holds you through a retry cycle: it returns
 after the queue drains or after the first failure schedules a backoff retry.
+It also waits for anything already handed to `track()` to cross the intake
+stream, so `track(...); await flush()` reliably includes that event.
 
-## Performance
+### Errors you'll see in `onError`
 
-- **Binary size contribution: ~156 KB** uncompressed arm64, measured by
-  linking the release-mode objects into a stripped dynamic library
-  (methodology in [PERFORMANCE.md](PERFORMANCE.md)). Static linking into a
-  host app comes in lower after dead-strip. EventPipe has zero dependencies.
+| Case | What it means |
+| --- | --- |
+| `serverRejected(statusCode:)` | Endpoint reachable, refused the payload. Check the JSON schema above and your auth. |
+| `transport(underlying:)` | Device-side networking failed (offline, ATS, DNS…). Will be retried. |
+| `encodingFailed(underlying:)` | An event's properties couldn't be serialized to JSON. |
+| `storageFailed(underlying:)` | Reading/writing the on-disk queue failed. |
+| `batchDropped(eventCount:attempts:)` | A batch hit `maxRetryAttempts` and was discarded. |
+| `queueOverflowed(droppedCount:)` | Queue hit `maxQueuedEvents`; oldest events were evicted. |
+
+### Performance
+
+- **Binary size: ~156 KB** uncompressed arm64, measured by linking the
+  release-mode objects into a stripped dynamic library (methodology in
+  [PERFORMANCE.md](PERFORMANCE.md)). Static linking into a host app comes in
+  lower after dead-strip. Zero dependencies.
 - **Leaks:** zero leaks, zero leaked bytes across a 27-lifecycle stress run
-  (methodology and numbers in [PERFORMANCE.md](PERFORMANCE.md)).
-- 1,000 `track()` calls complete in a few milliseconds on the calling thread
-  (asserted in the test suite, `testTrackNeverBlocksCaller`).
+  (numbers in [PERFORMANCE.md](PERFORMANCE.md)).
+- **`track()` cost:** 1,000 calls complete in a few milliseconds on the
+  calling thread (asserted in the test suite, `testTrackNeverBlocksCaller`).
+
+---
 
 ## Troubleshooting
 
-Written for the report we actually get: *"integration broken, no repro."*
+Written for the bug report we actually get: *"integration broken, no repro."*
 
 **No events arriving at my endpoint.**
 1. Set `config.onError` first — EventPipe reports every failure there. An
