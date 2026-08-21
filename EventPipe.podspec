@@ -8,10 +8,10 @@ Pod::Spec.new do |s|
     termination, and retries with exponential backoff — behind a
     three-symbol public API.
   DESC
-  s.homepage         = 'https://github.com/YOUR_GITHUB_USERNAME/EventPipe'
+  s.homepage         = 'https://github.com/nimish-khandelwal/EventPipe'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
-  s.author           = { 'YOUR_NAME' => 'punlearn72@gmail.com' }
-  s.source           = { :git => 'https://github.com/YOUR_GITHUB_USERNAME/EventPipe.git', :tag => "v#{s.version}" }
+  s.author           = { 'Nimish Khandelwal' => 'nimishkhandelwal2503@gmail.com' }
+  s.source           = { :git => 'https://github.com/nimish-khandelwal/EventPipe.git', :tag => "v#{s.version}" }
 
   s.ios.deployment_target  = '15.0'
   s.osx.deployment_target  = '12.0'

@@ -1,6 +1,6 @@
 # EventPipe
 
-[![CI](https://github.com/YOUR_GITHUB_USERNAME/EventPipe/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR_GITHUB_USERNAME/EventPipe/actions/workflows/ci.yml)
+[![CI](https://github.com/nimish-khandelwal/EventPipe/actions/workflows/ci.yml/badge.svg)](https://github.com/nimish-khandelwal/EventPipe/actions/workflows/ci.yml)
 ![Swift 5.9+](https://img.shields.io/badge/Swift-5.9%2B-orange)
 ![iOS 15+](https://img.shields.io/badge/iOS-15%2B-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)
@@ -36,7 +36,7 @@ environment) is in the DocC Getting Started article; the sample app in
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/YOUR_GITHUB_USERNAME/EventPipe.git", from: "0.1.0")
+    .package(url: "https://github.com/nimish-khandelwal/EventPipe.git", from: "0.1.0")
 ]
 ```
 
