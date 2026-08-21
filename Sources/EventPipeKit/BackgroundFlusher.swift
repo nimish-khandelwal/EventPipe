@@ -1,3 +1,10 @@
+//
+//  BackgroundFlusher.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 #if canImport(UIKit) && !os(watchOS)
 import UIKit
 
@@ -30,8 +37,6 @@ final class BackgroundFlusher: @unchecked Sendable {
     private func flushWithAssertion() {
         let flush = self.flush
         Task {
-            // App extensions have no UIApplication.shared; degrade to a plain
-            // flush there rather than refusing to work.
             let application = await MainActor.run {
                 UIApplication.value(forKey: "sharedApplication") as? UIApplication
             }
@@ -58,8 +63,6 @@ private final class BackgroundAssertion {
     init(application: UIApplication) {
         self.application = application
         taskID = application.beginBackgroundTask(withName: "EventPipe.flush") {
-            // Time ran out before the flush finished; release the assertion.
-            // Unsent events are still on disk for the next launch.
             self.end()
         }
     }

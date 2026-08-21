@@ -1,3 +1,10 @@
+//
+//  EventPipeSampleApp.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import EventPipeKit
 import SwiftUI
 
@@ -23,7 +30,7 @@ final class AnalyticsModel: ObservableObject {
     init() {
         let port = UserDefaults.standard.string(forKey: "collectorPort") ?? "9876"
         var config = EventPipeConfiguration.default
-        config.batchSize = 1_000 // force flushes to come from time/background only
+        config.batchSize = 1_000
         config.flushInterval = 600
         let errorBox = ErrorBox()
         config.onError = { error in

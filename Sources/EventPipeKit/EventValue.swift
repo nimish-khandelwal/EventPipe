@@ -1,3 +1,10 @@
+//
+//  EventValue.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// A JSON-safe property value attached to an event.

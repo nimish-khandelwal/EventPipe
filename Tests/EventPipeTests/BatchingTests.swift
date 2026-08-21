@@ -1,3 +1,10 @@
+//
+//  BatchingTests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 import XCTest
 @testable import EventPipeKit
@@ -9,7 +16,7 @@ final class BatchingTests: XCTestCase {
     ) throws -> EventPipe {
         var config = EventPipeConfiguration.default
         config.batchSize = batchSize
-        config.flushInterval = 1_000 // keep the timer out of these tests
+        config.flushInterval = 1_000
         config.storageDirectory = try makeTemporaryDirectory()
         return EventPipe(
             endpoint: testEndpoint,
@@ -78,7 +85,7 @@ final class BatchingTests: XCTestCase {
         let uploader = MockUploader()
         var config = EventPipeConfiguration.default
         config.batchSize = 100
-        config.flushInterval = 1 // shortest allowed
+        config.flushInterval = 1
         config.storageDirectory = try makeTemporaryDirectory()
         let pipe = EventPipe(
             endpoint: testEndpoint,
@@ -91,6 +98,6 @@ final class BatchingTests: XCTestCase {
         try await waitUntil(timeout: 10) {
             try await uploader.uploadedEvents().map(\.name) == ["straggler"]
         }
-        _ = pipe // keep alive until the timer fires
+        _ = pipe
     }
 }

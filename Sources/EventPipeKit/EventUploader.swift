@@ -1,3 +1,10 @@
+//
+//  EventUploader.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking

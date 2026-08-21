@@ -1,3 +1,10 @@
+//
+//  EventStore.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import CryptoKit
 import Foundation
 

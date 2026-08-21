@@ -1,3 +1,10 @@
+//
+//  Backoff.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// Pure backoff math, kept free of side effects so it is trivially testable.
@@ -14,10 +21,8 @@ enum Backoff {
         maxDelay: TimeInterval,
         random: (ClosedRange<Double>) -> Double = { Double.random(in: $0) }
     ) -> TimeInterval {
-        let exponent = min(max(attempt, 0), 32) // avoid overflow on pow
+        let exponent = min(max(attempt, 0), 32)
         let uncapped = baseDelay * pow(2, Double(exponent))
-        // max(0, …) keeps the range valid even for hostile negative inputs —
-        // `random(in: 0...(-1))` would trap.
         let capped = max(0, min(maxDelay, uncapped))
         return random(0...capped)
     }

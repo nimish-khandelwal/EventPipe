@@ -1,3 +1,10 @@
+//
+//  EventPipeConfiguration.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// Tuning knobs for an ``EventPipe`` instance.

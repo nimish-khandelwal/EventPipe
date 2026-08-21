@@ -1,3 +1,10 @@
+//
+//  ConcurrencyTests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 import XCTest
 @testable import EventPipeKit
@@ -37,8 +44,6 @@ final class ConcurrencyTests: XCTestCase {
         }
         group.wait()
 
-        // Everything either already shipped via automatic batch flushes or is
-        // still queued; drain the remainder and count.
         try await waitUntil(timeout: 15) {
             await pipe.flush()
             return try await uploader.uploadedEvents().count == total
@@ -84,19 +89,13 @@ final class ConcurrencyTests: XCTestCase {
         pipe?.track("orphan")
         try await waitUntil { await pipe!.core.pendingEventCount == 1 }
 
-        // Kick off a flush that will fail and schedule a retry, then drop the
-        // last reference while that machinery is in motion. The capture list
-        // snapshots the reference weakly at Task creation, so the task never
-        // touches the test's local variable concurrently.
         Task { [weak pipe] in await pipe?.flush() }
         pipe = nil
 
         try await Task.sleep(nanoseconds: 500_000_000)
-        // Reaching this line without a crash or sanitizer report is the test.
     }
 
     func testTwoInstancesOverSameStorageIsSafe() async throws {
-        // "Handle being initialized twice" — hosts do this by accident.
         let directory = try makeTemporaryDirectory()
         var config = EventPipeConfiguration.default
         config.flushInterval = 1_000

@@ -1,3 +1,10 @@
+//
+//  EventPipe.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 #if canImport(UIKit) && !os(watchOS)
 import UIKit
@@ -27,7 +34,7 @@ import UIKit
 ///   instance's lifetime; when it deallocates, in-flight work finishes and
 ///   anything unsent stays on disk for the next instance.
 public final class EventPipe: @unchecked Sendable {
-    let core: PipeCore // internal for @testable inspection
+    let core: PipeCore
     private let timerTask: Task<Void, Never>
     private let intakeTask: Task<Void, Never>
     /// `track()` funnels through this stream: `yield` is synchronous and
@@ -66,8 +73,6 @@ public final class EventPipe: @unchecked Sendable {
         configuration: EventPipeConfiguration,
         uploader: EventUploading
     ) {
-        // Properties on the struct are `var`; a host may have assigned values
-        // the initializer's clamps never saw. Normalize before trusting them.
         let configuration = configuration.normalized()
         let core = PipeCore(
             endpoint: endpoint,
@@ -104,7 +109,7 @@ public final class EventPipe: @unchecked Sendable {
 
     deinit {
         timerTask.cancel()
-        intake.finish() // lets the intake task drain what was yielded, then end
+        intake.finish()
         let core = self.core
         Task { await core.cancelPendingWork() }
     }
@@ -128,8 +133,6 @@ public final class EventPipe: @unchecked Sendable {
     /// it never holds the caller through a retry cycle, and it never throws;
     /// failures are reported via ``EventPipeConfiguration/onError``.
     public func flush() async {
-        // Wait for events already handed to `track()` to cross the intake
-        // stream, so they are part of this flush.
         let target = tracked.current
         while processed.current < target {
             try? await Task.sleep(nanoseconds: 1_000_000)

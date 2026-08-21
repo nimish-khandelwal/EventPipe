@@ -1,3 +1,10 @@
+//
+//  AuditRegressionTests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 import XCTest
 @testable import EventPipeKit
@@ -49,14 +56,11 @@ final class AuditRegressionTests: XCTestCase {
             uploader: uploader
         )
 
-        // Fill to batchSize → auto-flush starts and blocks on the gate.
         for i in 0..<3 {
             pipe.track("event_\(i)")
         }
         try await waitUntil { await uploader.inFlightCount == 1 }
 
-        // Overflow the queue while the first batch is in flight. The cap of 5
-        // evicts oldest-first, including the three in-flight events.
         for i in 3..<13 {
             pipe.track("event_\(i)")
         }
@@ -64,7 +68,6 @@ final class AuditRegressionTests: XCTestCase {
 
         await uploader.open()
 
-        // In-flight batch (3) + the five cap survivors (event_8…event_12).
         try await waitUntil(timeout: 10) {
             try await uploader.uploadedEvents().count == 8
         }
@@ -81,7 +84,7 @@ final class AuditRegressionTests: XCTestCase {
     func testZeroBatchSizeIsNormalizedNotInfiniteLoop() async throws {
         let uploader = MockUploader()
         var config = EventPipeConfiguration.default
-        config.batchSize = 0 // bypasses the initializer's clamp
+        config.batchSize = 0
         config.flushInterval = 1_000
         config.storageDirectory = try makeTemporaryDirectory()
         let pipe = EventPipe(
@@ -102,7 +105,7 @@ final class AuditRegressionTests: XCTestCase {
     func testNegativeRetryDelayDoesNotCrash() async throws {
         let log = ErrorLog()
         var config = EventPipeConfiguration.default
-        config.retryBaseDelay = -5 // bypasses the initializer's clamp
+        config.retryBaseDelay = -5
         config.retryMaxDelay = -1
         config.maxRetryAttempts = 2
         config.flushInterval = 1_000
@@ -131,7 +134,7 @@ final class AuditRegressionTests: XCTestCase {
     /// B5: `track()` immediately followed by `flush()` must include the event —
     /// the intake barrier makes this deterministic instead of a timing race.
     func testFlushImmediatelyAfterTrackIncludesTheEvent() async throws {
-        for _ in 0..<20 { // hammer it: this was a race, one pass proves little
+        for _ in 0..<20 {
             let uploader = MockUploader()
             var config = EventPipeConfiguration.default
             config.flushInterval = 1_000

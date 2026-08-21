@@ -1,3 +1,10 @@
+//
+//  Event.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// A single tracked event. Internal: hosts only ever see `track(_:properties:)`.

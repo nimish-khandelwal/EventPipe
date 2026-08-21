@@ -1,3 +1,10 @@
+//
+//  PersistenceTests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 import XCTest
 @testable import EventPipeKit
@@ -6,12 +13,11 @@ final class PersistenceTests: XCTestCase {
     func testUnsentEventsSurviveAcrossInstances() async throws {
         let directory = try makeTemporaryDirectory()
 
-        // First "app launch": every upload fails, so nothing leaves disk.
         var failingConfig = EventPipeConfiguration.default
         failingConfig.flushInterval = 1_000
         failingConfig.storageDirectory = directory
         failingConfig.maxRetryAttempts = 100
-        failingConfig.retryBaseDelay = 1_000 // park the retry far in the future
+        failingConfig.retryBaseDelay = 1_000
         let firstPipe = EventPipe(
             endpoint: testEndpoint,
             configuration: failingConfig,
@@ -22,9 +28,8 @@ final class PersistenceTests: XCTestCase {
         firstPipe.track("b")
         firstPipe.track("c", properties: ["flag": true])
         try await waitUntil { await firstPipe.core.pendingEventCount == 3 }
-        await firstPipe.flush() // fails, events stay on disk
+        await firstPipe.flush()
 
-        // Second "app launch" against the same directory: healthy network.
         let uploader = MockUploader()
         var healthyConfig = EventPipeConfiguration.default
         healthyConfig.flushInterval = 1_000

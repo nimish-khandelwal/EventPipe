@@ -1,3 +1,10 @@
+//
+//  BackgroundFlushUITests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Network
 import XCTest
 
@@ -28,8 +35,6 @@ final class BackgroundFlushUITests: XCTestCase {
             button.tap()
         }
 
-        // Nothing should have shipped yet: batchSize and flushInterval are
-        // set out of reach in the sample app, so only backgrounding flushes.
         XCTAssertEqual(collector.receivedBodies.count, 0)
 
         XCUIDevice.shared.press(.home)
@@ -67,7 +72,6 @@ final class MockCollector {
             self?.handle(connection)
         }
         listener.start(queue: queue)
-        // Wait for the listener to acquire a port.
         let deadline = Date().addingTimeInterval(5)
         while listener.port == nil, Date() < deadline {
             Thread.sleep(forTimeInterval: 0.05)

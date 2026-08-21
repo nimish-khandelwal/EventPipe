@@ -1,3 +1,10 @@
+//
+//  PipeCore.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// The single place all mutable state lives. Being an actor gives us
@@ -48,8 +55,6 @@ actor PipeCore {
         self.events = loadedEvents
     }
 
-    // MARK: - Enqueue
-
     func enqueue(_ event: Event) {
         events.append(event)
 
@@ -66,8 +71,6 @@ actor PipeCore {
             startFlushIfIdle()
         }
     }
-
-    // MARK: - Flush
 
     /// Drains the queue batch by batch. Stops (and schedules a backoff retry)
     /// on the first failure so callers are never held for a full retry cycle.
@@ -87,15 +90,12 @@ actor PipeCore {
         defer { flushTask = nil }
 
         while !events.isEmpty {
-            // max(1, …) so the loop always makes progress even if a caller
-            // smuggled in a non-positive batchSize by mutating the struct.
             let batch = Array(events.prefix(max(1, config.batchSize)))
 
             let body: Data
             do {
                 body = try JSONEncoder().encode(BatchPayload(events: batch))
             } catch {
-                // An unencodable batch can never succeed; drop it.
                 config.onError?(.encodingFailed(underlying: error))
                 remove(batch)
                 continue
@@ -131,9 +131,9 @@ actor PipeCore {
                 baseDelay: config.retryBaseDelay,
                 maxDelay: config.retryMaxDelay
             ),
-            86_400 // hard ceiling so UInt64(seconds * 1e9) can never overflow
+            86_400
         )
-        retryTask?.cancel() // an enqueue-triggered drain may race a pending retry
+        retryTask?.cancel()
         retryTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled else { return }
@@ -169,8 +169,6 @@ actor PipeCore {
         retryTask?.cancel()
         retryTask = nil
     }
-
-    // MARK: - Test hooks
 
     var pendingEventCount: Int { events.count }
 }

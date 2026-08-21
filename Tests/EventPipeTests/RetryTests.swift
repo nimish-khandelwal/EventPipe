@@ -1,3 +1,10 @@
+//
+//  RetryTests.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 import XCTest
 @testable import EventPipeKit
@@ -12,7 +19,7 @@ final class RetryTests: XCTestCase {
         config.flushInterval = 1_000
         config.storageDirectory = directory
         config.maxRetryAttempts = maxRetryAttempts
-        config.retryBaseDelay = 0.1 // fast retries for tests
+        config.retryBaseDelay = 0.1
         config.retryMaxDelay = 0.2
         config.onError = log.handler
         return config
@@ -33,7 +40,7 @@ final class RetryTests: XCTestCase {
 
         pipe.track("survivor")
         try await waitUntil { await pipe.core.pendingEventCount == 1 }
-        await pipe.flush() // first failure; backoff retries take over
+        await pipe.flush()
 
         try await waitUntil(timeout: 10) {
             try await uploader.uploadedEvents().map(\.name) == ["survivor"]
@@ -75,7 +82,7 @@ final class RetryTests: XCTestCase {
         let log = ErrorLog()
         var config = EventPipeConfiguration.default
         config.flushInterval = 1_000
-        config.batchSize = 1_000 // never auto-flush
+        config.batchSize = 1_000
         config.maxQueuedEvents = 10
         config.storageDirectory = try makeTemporaryDirectory()
         config.onError = log.handler

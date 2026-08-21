@@ -1,3 +1,10 @@
+//
+//  EventPipeError.swift
+//  EventPipe
+//
+//  Created by Nimish Khandelwal.
+//
+
 import Foundation
 
 /// Every failure EventPipe can surface. No `NSError` blobs, no silent drops.
