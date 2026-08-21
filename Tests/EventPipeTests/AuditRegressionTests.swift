@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 /// Uploader whose first upload blocks until the test opens the gate — lets a
 /// test overlap "upload in flight" with other pipe activity deterministically.

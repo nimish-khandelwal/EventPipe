@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 /// Run this suite under the Thread Sanitizer:
 /// `swift test --sanitize=thread`

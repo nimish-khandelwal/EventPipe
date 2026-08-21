@@ -49,4 +49,5 @@ All notable changes to this project are documented here. The format follows
 - XCTest suite: batching, FIFO ordering, backoff math, persistence across
   instances, corrupt-file recovery, retry/drop behavior, and concurrent
   `track()` from 8 queues. Clean under the Thread Sanitizer.
-- SPM and CocoaPods distribution, DocC catalog, CI on two iOS versions.
+- SPM and CocoaPods distribution (module `EventPipeKit`, pod `EventPipe`),
+  binary XCFramework, DocC catalog, CI on two iOS versions.

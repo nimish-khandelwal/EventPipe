@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 final class RetryTests: XCTestCase {
     private func makeConfig(

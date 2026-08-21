@@ -37,7 +37,7 @@ jobs:
       - name: Build and test
         run: |
           xcodebuild test \
-            -scheme EventPipe \
+            -scheme EventPipeKit \
             -destination 'platform=iOS Simulator,name=${{ matrix.destination.device }},OS=${{ matrix.destination.os }}' \
             -skipPackagePluginValidation \
             | xcbeautify --renderer github-actions || exit ${PIPESTATUS[0]}

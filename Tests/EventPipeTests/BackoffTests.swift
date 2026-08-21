@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 final class BackoffTests: XCTestCase {
     /// With the RNG pinned to the upper bound, delays double per attempt and

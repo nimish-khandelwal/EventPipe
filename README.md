@@ -10,7 +10,7 @@ in batches, persists unsent events to disk, and retries with exponential
 backoff — all behind a three-symbol API.
 
 ```swift
-import EventPipe
+import EventPipeKit
 
 let pipe = EventPipe(
     endpoint: URL(string: "https://example.com/collect")!,

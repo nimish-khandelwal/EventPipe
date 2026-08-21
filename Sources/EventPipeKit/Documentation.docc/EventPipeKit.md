@@ -1,4 +1,4 @@
-# ``EventPipe``
+# ``EventPipeKit``
 
 A lightweight analytics event queue for iOS with a three-symbol API.
 
@@ -25,7 +25,7 @@ channel so nothing ever fails silently.
 ### Essentials
 
 - <doc:GettingStarted>
-- ``EventPipe/EventPipe``
+- ``EventPipe``
 
 ### Configuration
 

@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 final class PersistenceTests: XCTestCase {
     func testUnsentEventsSurviveAcrossInstances() async throws {

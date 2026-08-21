@@ -15,6 +15,7 @@ targets:
       - EventPipeSample
     dependencies:
       - package: EventPipe
+        product: EventPipeKit
     settings:
       base:
         CODE_SIGNING_ALLOWED: "NO"

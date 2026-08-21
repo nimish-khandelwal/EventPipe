@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import EventPipe
+@testable import EventPipeKit
 
 /// Scriptable uploader: fails the first `failCount` uploads, succeeds after.
 actor MockUploader: EventUploading {

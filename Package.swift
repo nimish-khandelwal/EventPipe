@@ -2,22 +2,22 @@
 import PackageDescription
 
 let package = Package(
-    name: "EventPipe",
+    name: "EventPipeKit",
     platforms: [
         .iOS(.v15),
         .macOS(.v12),
     ],
     products: [
-        .library(name: "EventPipe", targets: ["EventPipe"]),
+        .library(name: "EventPipeKit", targets: ["EventPipeKit"]),
     ],
     targets: [
         .target(
-            name: "EventPipe",
-            path: "Sources/EventPipe"
+            name: "EventPipeKit",
+            path: "Sources/EventPipeKit"
         ),
         .testTarget(
             name: "EventPipeTests",
-            dependencies: ["EventPipe"],
+            dependencies: ["EventPipeKit"],
             path: "Tests/EventPipeTests"
         ),
     ]

@@ -21,7 +21,7 @@ In a SwiftUI app, own it at the `App` level and hand it down through the
 environment:
 
 ```swift
-import EventPipe
+import EventPipeKit
 import SwiftUI
 
 @main
@@ -84,7 +84,7 @@ final class AppServices {
 
 ## Track events
 
-``EventPipe/EventPipe/track(_:properties:)`` is safe from any thread and
+``EventPipe/track(_:properties:)`` is safe from any thread and
 returns immediately:
 
 ```swift
@@ -114,7 +114,7 @@ config.onError = { error in
 
 Events ship automatically when the batch fills, when the flush interval
 elapses, and when the app enters the background. Reach for
-``EventPipe/EventPipe/flush()`` only at genuine synchronization points:
+``EventPipe/flush()`` only at genuine synchronization points:
 
 ```swift
 func logout() async {

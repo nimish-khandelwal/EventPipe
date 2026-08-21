@@ -1,4 +1,4 @@
-import EventPipe
+import EventPipeKit
 import SwiftUI
 
 @main
