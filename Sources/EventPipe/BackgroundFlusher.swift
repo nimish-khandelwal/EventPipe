@@ -40,16 +40,34 @@ final class BackgroundFlusher: @unchecked Sendable {
                 return
             }
 
-            let taskID = await MainActor.run {
-                application.beginBackgroundTask(withName: "EventPipe.flush")
-            }
+            let assertion = await BackgroundAssertion(application: application)
             await flush()
-            if taskID != .invalid {
-                await MainActor.run {
-                    application.endBackgroundTask(taskID)
-                }
-            }
+            await assertion.end()
         }
+    }
+}
+
+/// Owns one background task identifier. The expiration handler and the normal
+/// completion path both funnel through `end()`, which is idempotent — the OS
+/// treats ending twice (or never) as a programmer error.
+@MainActor
+private final class BackgroundAssertion {
+    private let application: UIApplication
+    private var taskID: UIBackgroundTaskIdentifier = .invalid
+
+    init(application: UIApplication) {
+        self.application = application
+        taskID = application.beginBackgroundTask(withName: "EventPipe.flush") {
+            // Time ran out before the flush finished; release the assertion.
+            // Unsent events are still on disk for the next launch.
+            self.end()
+        }
+    }
+
+    func end() {
+        guard taskID != .invalid else { return }
+        application.endBackgroundTask(taskID)
+        taskID = .invalid
     }
 }
 #endif

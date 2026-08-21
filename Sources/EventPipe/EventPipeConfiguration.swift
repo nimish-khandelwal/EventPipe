@@ -60,4 +60,21 @@ public struct EventPipeConfiguration: Sendable {
         self.storageDirectory = storageDirectory
         self.onError = onError
     }
+
+    /// Re-applies the initializer's clamps. The properties are `var` for
+    /// ergonomics, so a host can assign invalid values (batchSize = 0,
+    /// negative delays) after init; every `EventPipe` normalizes the struct
+    /// it receives instead of trusting it.
+    func normalized() -> EventPipeConfiguration {
+        EventPipeConfiguration(
+            batchSize: batchSize,
+            flushInterval: flushInterval,
+            maxRetryAttempts: maxRetryAttempts,
+            retryBaseDelay: retryBaseDelay,
+            retryMaxDelay: retryMaxDelay,
+            maxQueuedEvents: maxQueuedEvents,
+            storageDirectory: storageDirectory,
+            onError: onError
+        )
+    }
 }

@@ -87,7 +87,9 @@ actor PipeCore {
         defer { flushTask = nil }
 
         while !events.isEmpty {
-            let batch = Array(events.prefix(config.batchSize))
+            // max(1, …) so the loop always makes progress even if a caller
+            // smuggled in a non-positive batchSize by mutating the struct.
+            let batch = Array(events.prefix(max(1, config.batchSize)))
 
             let body: Data
             do {
@@ -95,21 +97,21 @@ actor PipeCore {
             } catch {
                 // An unencodable batch can never succeed; drop it.
                 config.onError?(.encodingFailed(underlying: error))
-                removeHeadBatch(count: batch.count)
+                remove(batch)
                 continue
             }
 
             do {
                 try await uploader.upload(body, to: endpoint)
-                removeHeadBatch(count: batch.count)
+                remove(batch)
             } catch {
-                handleUploadFailure(error, batchCount: batch.count)
+                handleUploadFailure(error, batch: batch)
                 return
             }
         }
     }
 
-    private func handleUploadFailure(_ error: Error, batchCount: Int) {
+    private func handleUploadFailure(_ error: Error, batch: [Event]) {
         headBatchAttempts += 1
         let pipeError = (error as? EventPipeError)
             ?? .transport(underlying: error)
@@ -117,17 +119,21 @@ actor PipeCore {
 
         if headBatchAttempts >= config.maxRetryAttempts {
             config.onError?(
-                .batchDropped(eventCount: batchCount, attempts: headBatchAttempts)
+                .batchDropped(eventCount: batch.count, attempts: headBatchAttempts)
             )
-            removeHeadBatch(count: batchCount)
+            remove(batch)
             return
         }
 
-        let delay = Backoff.delay(
-            attempt: headBatchAttempts - 1,
-            baseDelay: config.retryBaseDelay,
-            maxDelay: config.retryMaxDelay
+        let delay = min(
+            Backoff.delay(
+                attempt: headBatchAttempts - 1,
+                baseDelay: config.retryBaseDelay,
+                maxDelay: config.retryMaxDelay
+            ),
+            86_400 // hard ceiling so UInt64(seconds * 1e9) can never overflow
         )
+        retryTask?.cancel() // an enqueue-triggered drain may race a pending retry
         retryTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled else { return }
@@ -135,8 +141,15 @@ actor PipeCore {
         }
     }
 
-    private func removeHeadBatch(count: Int) {
-        events.removeFirst(min(count, events.count))
+    /// Removes exactly `batch`'s events, matched by id. Count-based removal
+    /// would be wrong here: a queue overflow during the upload's suspension
+    /// can evict part of the in-flight batch, and blindly dropping
+    /// `batch.count` events from the head would then discard unsent events.
+    private func remove(_ batch: [Event]) {
+        let ids = Set(batch.map(\.id))
+        while let first = events.first, ids.contains(first.id) {
+            events.removeFirst()
+        }
         headBatchAttempts = 0
         persist()
     }

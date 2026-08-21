@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Data loss on overflow during upload:** delivered batches are now removed
+  from the queue by event id instead of by count. Previously, a queue
+  overflow while a batch was in flight could evict part of that batch, and
+  count-based removal would then silently discard unsent events.
+- **Invalid configuration hardening:** configurations are re-normalized at
+  `EventPipe` init, so values assigned after construction (e.g.
+  `batchSize = 0`, negative retry delays) can no longer cause an infinite
+  drain loop or a `Double.random` trap. `Backoff.delay` also defends itself
+  against non-positive inputs, and retry sleeps are capped at 24h to avoid
+  nanosecond overflow.
+- **Duplicate retries:** a pending backoff retry is now cancelled before a
+  new one is scheduled, so an enqueue-triggered flush racing a retry can no
+  longer double-schedule and burn through the retry budget early.
+- **Background task expiration:** the background flush assertion now has an
+  expiration handler that releases it if time runs out, instead of leaving
+  the assertion open (watchdog risk). Ending is idempotent.
+
+### Changed
+- `flush()` now waits for events already handed to `track()` to cross the
+  intake stream, so `track(...); await flush()` deterministically includes
+  that event.
+
 ## [0.1.0] - 2026-08-22
 
 ### Added

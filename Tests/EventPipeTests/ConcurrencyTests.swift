@@ -85,8 +85,10 @@ final class ConcurrencyTests: XCTestCase {
         try await waitUntil { await pipe!.core.pendingEventCount == 1 }
 
         // Kick off a flush that will fail and schedule a retry, then drop the
-        // last reference while that machinery is in motion.
-        Task { await pipe?.flush() }
+        // last reference while that machinery is in motion. The capture list
+        // snapshots the reference weakly at Task creation, so the task never
+        // touches the test's local variable concurrently.
+        Task { [weak pipe] in await pipe?.flush() }
         pipe = nil
 
         try await Task.sleep(nanoseconds: 500_000_000)
