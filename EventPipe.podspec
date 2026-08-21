@@ -17,7 +17,7 @@ Pod::Spec.new do |s|
   s.osx.deployment_target  = '12.0'
   s.swift_version          = '5.9'
 
-  s.source_files = 'Sources/EventPipe/**/*.swift'
+  s.source_files = 'Sources/EventPipeKit/**/*.swift'
   s.module_name    = 'EventPipeKit'
   s.frameworks   = 'Foundation'
 end
