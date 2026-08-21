@@ -24,6 +24,12 @@ await pipe.flush() // usually unnecessary; see below
 
 That is the entire public surface: `init`, `track`, `flush`.
 
+Works identically in SwiftUI-lifecycle and UIKit-lifecycle apps — EventPipe
+has no UI and no lifecycle requirements beyond "keep the instance alive".
+A full SwiftUI wiring example (App-owned instance passed via the
+environment) is in the DocC Getting Started article; the sample app in
+`Examples/` is SwiftUI.
+
 ## Installation
 
 ### Swift Package Manager

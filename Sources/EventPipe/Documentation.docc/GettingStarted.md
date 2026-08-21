@@ -17,9 +17,63 @@ Create a single `EventPipe` where your app wires up its services, and hold a
 strong reference for the app's lifetime. EventPipe deliberately has no shared
 singleton — you own the instance.
 
+In a SwiftUI app, own it at the `App` level and hand it down through the
+environment:
+
 ```swift
 import EventPipe
+import SwiftUI
 
+@main
+struct MyApp: App {
+    // The App struct lives for the process lifetime, so the pipe does too.
+    private let analytics = EventPipe(
+        endpoint: URL(string: "https://example.com/collect")!,
+        configuration: .default
+    )
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environment(\.analytics, analytics)
+        }
+    }
+}
+
+// One tiny environment key in your app (EventPipe ships no globals):
+private struct AnalyticsKey: EnvironmentKey {
+    static let defaultValue: EventPipe? = nil
+}
+
+extension EnvironmentValues {
+    var analytics: EventPipe? {
+        get { self[AnalyticsKey.self] }
+        set { self[AnalyticsKey.self] = newValue }
+    }
+}
+
+struct ContentView: View {
+    @Environment(\.analytics) private var analytics
+
+    var body: some View {
+        Button("Buy") {
+            analytics?.track("purchase_tapped")
+        }
+        .onAppear {
+            analytics?.track("screen_view", properties: ["screen": "home"])
+        }
+    }
+}
+```
+
+No `ScenePhase` handling is needed: EventPipe listens for the system's
+background notification itself and flushes under a background task assertion,
+in SwiftUI-lifecycle and UIKit-lifecycle apps alike.
+
+In a UIKit app, the same rule applies — create it in your app/scene delegate
+or composition root and keep the reference:
+
+```swift
 final class AppServices {
     let analytics = EventPipe(
         endpoint: URL(string: "https://example.com/collect")!,
