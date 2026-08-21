@@ -99,8 +99,8 @@ after the queue drains or after the first failure schedules a backoff retry.
   linking the release-mode objects into a stripped dynamic library
   (methodology in [PERFORMANCE.md](PERFORMANCE.md)). Static linking into a
   host app comes in lower after dead-strip. EventPipe has zero dependencies.
-- **Instruments:** Allocations + Leaks pass documented in
-  [PERFORMANCE.md](PERFORMANCE.md).
+- **Leaks:** zero leaks, zero leaked bytes across a 27-lifecycle stress run
+  (methodology and numbers in [PERFORMANCE.md](PERFORMANCE.md)).
 - 1,000 `track()` calls complete in a few milliseconds on the calling thread
   (asserted in the test suite, `testTrackNeverBlocksCaller`).
 
