@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in EventPipe is not behaving as documented.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: EventPipe version
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: Installation method
+      placeholder: "SPM / CocoaPods / XCFramework"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: iOS version(s) affected
+      placeholder: "iOS 17.5 device, iOS 18.5 simulator"
+    validations:
+      required: true
+  - type: input
+    id: xcode
+    attributes:
+      label: Xcode version
+      placeholder: "16.4"
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Your EventPipeConfiguration
+      description: Paste the configuration you construct (redact your endpoint host if needed).
+      render: swift
+    validations:
+      required: true
+  - type: textarea
+    id: onerror
+    attributes:
+      label: Output of your onError handler
+      description: >
+        If you have not set `config.onError`, set it, reproduce, and paste
+        everything it prints. This is the single most useful piece of
+        diagnostic information — most "no events arriving" reports are fully
+        explained by it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected vs. what happened
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps or sample project
+      description: >
+        If you cannot reproduce it reliably, describe the app lifecycle around
+        the failure (cold launch? background? termination?) and roughly how
+        many events per minute you track.

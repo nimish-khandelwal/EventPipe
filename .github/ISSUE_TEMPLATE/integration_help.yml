@@ -1,0 +1,42 @@
+name: Integration help
+description: EventPipe builds, but events are not showing up where you expect.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Please read the Troubleshooting section of the README first — it
+        covers the four most common causes. If you are still stuck, the
+        fields below give us what we need to help without a repro.
+  - type: input
+    id: version
+    attributes:
+      label: EventPipe version + installation method
+      placeholder: "0.1.0 via SPM"
+    validations:
+      required: true
+  - type: textarea
+    id: onerror
+    attributes:
+      label: onError output
+      description: Set `config.onError`, reproduce, paste everything. "It prints nothing" is also an answer — say so.
+    validations:
+      required: true
+  - type: textarea
+    id: timeline
+    attributes:
+      label: Event timeline
+      description: >
+        How many events do you track, over what period, with what batchSize
+        and flushInterval? When did you decide "they didn't arrive" —
+        seconds or minutes after tracking?
+    validations:
+      required: true
+  - type: textarea
+    id: endpoint
+    attributes:
+      label: Endpoint behavior
+      description: >
+        What does your collector return for a valid POST (status code)? Can
+        you curl the same payload from the README's wire-format section
+        successfully?

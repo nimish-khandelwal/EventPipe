@@ -1,0 +1,22 @@
+Pod::Spec.new do |s|
+  s.name             = 'EventPipe'
+  s.version          = '0.1.0'
+  s.summary          = 'A lightweight analytics event queue for iOS.'
+  s.description      = <<-DESC
+    EventPipe buffers analytics events in memory, flushes them in batches on
+    size or time thresholds, persists unsent events to disk across app
+    termination, and retries with exponential backoff — behind a
+    three-symbol public API.
+  DESC
+  s.homepage         = 'https://github.com/YOUR_GITHUB_USERNAME/EventPipe'
+  s.license          = { :type => 'MIT', :file => 'LICENSE' }
+  s.author           = { 'YOUR_NAME' => 'punlearn72@gmail.com' }
+  s.source           = { :git => 'https://github.com/YOUR_GITHUB_USERNAME/EventPipe.git', :tag => "v#{s.version}" }
+
+  s.ios.deployment_target  = '15.0'
+  s.osx.deployment_target  = '12.0'
+  s.swift_version          = '5.9'
+
+  s.source_files = 'Sources/EventPipe/**/*.swift'
+  s.frameworks   = 'Foundation'
+end

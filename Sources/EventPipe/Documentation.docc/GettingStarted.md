@@ -1,0 +1,71 @@
+# Getting Started
+
+Integrate EventPipe and send your first event in under five minutes.
+
+## Add the package
+
+In Xcode, choose **File → Add Package Dependencies…** and enter the
+repository URL. Or add it to your `Package.swift`:
+
+```swift
+.package(url: "https://github.com/YOUR_GITHUB_USERNAME/EventPipe.git", from: "0.1.0")
+```
+
+## Create one pipe, keep it alive
+
+Create a single `EventPipe` where your app wires up its services, and hold a
+strong reference for the app's lifetime. EventPipe deliberately has no shared
+singleton — you own the instance.
+
+```swift
+import EventPipe
+
+final class AppServices {
+    let analytics = EventPipe(
+        endpoint: URL(string: "https://example.com/collect")!,
+        configuration: .default
+    )
+}
+```
+
+## Track events
+
+``EventPipe/EventPipe/track(_:properties:)`` is safe from any thread and
+returns immediately:
+
+```swift
+analytics.track("screen_view", properties: ["screen": "home"])
+analytics.track("purchase", properties: [
+    "sku": "pro_monthly",
+    "price": 9.99,
+    "restored": false,
+])
+```
+
+Property values are ``EventValue``s — strings, integers, doubles, and
+booleans, written as plain literals.
+
+## Watch for failures
+
+EventPipe never fails silently. Give it an error handler:
+
+```swift
+var config = EventPipeConfiguration.default
+config.onError = { error in
+    print("analytics: \(error)")
+}
+```
+
+## Let batching work
+
+Events ship automatically when the batch fills, when the flush interval
+elapses, and when the app enters the background. Reach for
+``EventPipe/EventPipe/flush()`` only at genuine synchronization points:
+
+```swift
+func logout() async {
+    analytics.track("logout")
+    await analytics.flush()
+    // safe to tear down the session now
+}
+```
