@@ -6,3 +6,5 @@ DerivedData/
 *.xcframework
 build/
 Pods/
+Examples/EventPipeSample/EventPipeSample.xcodeproj/
+Examples/EventPipeSample/EventPipeSample/Info.plist

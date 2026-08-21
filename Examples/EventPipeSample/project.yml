@@ -1,0 +1,46 @@
+name: EventPipeSample
+options:
+  bundleIdPrefix: dev.eventpipe.sample
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  EventPipe:
+    path: ../..
+targets:
+  EventPipeSample:
+    type: application
+    platform: iOS
+    sources:
+      - EventPipeSample
+    dependencies:
+      - package: EventPipe
+    settings:
+      base:
+        CODE_SIGNING_ALLOWED: "NO"
+    info:
+      path: EventPipeSample/Info.plist
+      properties:
+        UILaunchScreen: {}
+        # The XCUITest's mock collector is plain HTTP on 127.0.0.1.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  EventPipeSampleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - EventPipeSampleUITests
+    dependencies:
+      - target: EventPipeSample
+    settings:
+      base:
+        CODE_SIGNING_ALLOWED: "NO"
+schemes:
+  EventPipeSample:
+    build:
+      targets:
+        EventPipeSample: all
+        EventPipeSampleUITests: [test]
+    test:
+      targets:
+        - EventPipeSampleUITests

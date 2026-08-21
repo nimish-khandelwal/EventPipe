@@ -4,33 +4,34 @@ A minimal host app plus the XCUITest that proves the backgrounding contract:
 track three events through the UI, press home, and assert the batch arrives
 at a local mock collector.
 
-The Swift sources are checked in; the `.xcodeproj` is not (generated projects
-churn badly in git). Recreate it in two minutes:
+The Swift sources and a `project.yml` are checked in; the `.xcodeproj` is
+generated (generated projects churn badly in git).
 
 ## Setup
 
-1. In Xcode: **File → New → Project → iOS App**.
-   - Product name: `EventPipeSample`
-   - Interface: SwiftUI, Language: Swift
-   - Check **Include Tests**
-   - Save into `Examples/EventPipeSample/`, replacing nothing.
-2. Delete the template `EventPipeSampleApp.swift` / `ContentView.swift` and
-   drag the checked-in `EventPipeSample/EventPipeSampleApp.swift` into the app
-   target; drag `EventPipeSampleUITests/BackgroundFlushUITests.swift` into the
-   UI test target (replace the template test files).
-3. Add the local package: **File → Add Package Dependencies… → Add Local…**,
-   choose the repo root (two directories up), add `EventPipe` to the
-   `EventPipeSample` target.
-4. In the app target's Info tab, set **App Transport Security Settings →
-   Allow Local Networking = YES** (the mock collector is plain HTTP on
-   localhost).
+```sh
+brew install xcodegen   # once
+cd Examples/EventPipeSample
+xcodegen generate
+```
+
+`project.yml` wires up everything: the app target, the UI test target, the
+local `EventPipe` package dependency, and the ATS local-networking exception
+the mock collector needs (it speaks plain HTTP on 127.0.0.1).
 
 ## Run
 
-- App: **⌘R** — tap *Track event*, background the app, and watch a flush
-  fire (set a breakpoint or point the endpoint at a request bin).
-- UI test: **⌘U** — `testBackgroundingFlushesTrackedEvents` runs the whole
-  loop against the in-process mock collector.
+- App: open `EventPipeSample.xcodeproj`, **⌘R** — tap *Track event*,
+  background the app, and watch a flush fire (set a breakpoint or point the
+  endpoint at a request bin).
+- UI test: **⌘U** in Xcode, or headless:
+
+  ```sh
+  xcodebuild test \
+    -project EventPipeSample.xcodeproj \
+    -scheme EventPipeSample \
+    -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'
+  ```
 
 ## What the test asserts
 
