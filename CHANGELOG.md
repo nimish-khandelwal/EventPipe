@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Every Swift source now opens with a standard file header; inline `//`
+  comments removed, `///` doc comments kept.
+
 ### Fixed
 - **Data loss on overflow during upload:** delivered batches are now removed
   from the queue by event id instead of by count. Previously, a queue
