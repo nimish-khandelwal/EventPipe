@@ -5,8 +5,9 @@
 ![iOS 15+](https://img.shields.io/badge/iOS-15%2B-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)
 
-**A tiny Swift library that sends analytics events from your iOS app to your
-server — reliably, in batches, without slowing your app down.**
+A small Swift library that gets analytics events from your iOS app to your
+server without losing them. You call `track`, it takes care of batching,
+retries, disk persistence and background flushing.
 
 ```swift
 import EventPipeKit
@@ -19,50 +20,44 @@ let pipe = EventPipe(
 pipe.track("screen_view", properties: ["screen": "home"])
 ```
 
-That's the whole API: `init`, `track`, `flush`. Zero dependencies, ~156 KB.
+That is the whole API: `init`, `track`, `flush`. No dependencies, no
+dashboard, no account. It posts JSON to a URL you own.
 
-## The problem
+## Why I built it
 
-The first version of analytics in every app is: *something happens → fire an
-HTTP request*. It breaks fast:
+The first version of analytics in every app is the same: something happens,
+fire an HTTP request. I have watched that break in all the usual ways. The
+user loses signal and the event is gone. iOS kills the app mid-send. Someone
+encodes JSON on the main thread and the UI stutters. Retries hammer a
+struggling backend, or give up without telling anyone. So you start adding a
+queue, then disk persistence, then batching, then backoff... and now there is
+an untested analytics SDK living inside your app. The alternative is a big
+vendor SDK with its own dashboard, lock-in and swizzling.
 
-- Hundreds of tiny requests drain the battery and hammer your backend.
-- User loses signal → the request fails → the event is gone forever.
-- iOS kills the app mid-send → whatever was "about to go" is lost.
-- Someone does JSON encoding on the main thread → the UI stutters.
-- Retries either spam a struggling server or give up silently.
+EventPipe is only the part between `track()` and your endpoint, with the
+rules written down and tested:
 
-So you end up writing a queue, then disk persistence, then batching, then
-backoff, then background flushing, then thread safety… and now you've built
-an analytics SDK inside your app, with no tests. The alternative is a big
-vendor SDK with its own dashboard, lock-in, and swizzling.
-
-## The idea
-
-EventPipe is **just the pipe** between `track()` and your endpoint. Nothing
-else. It follows a few simple rules:
-
-1. **`track()` is free.** It returns immediately; the work happens on an actor
-   in the background.
-2. **Nothing is lost.** Unsent events are written to disk atomically and
-   reloaded on next launch. They leave disk only after the server says OK.
-3. **Send in batches.** When the batch fills up, on a timer, or when the app
-   goes to the background.
-4. **Fail loudly, not forever.** Exponential backoff with jitter; after
-   `maxRetryAttempts` the batch is dropped *and you're told about it*.
-5. **You own it.** No singletons, no swizzling, no global state. You make the
-   instance, you keep it alive.
-6. **Any server works.** It just POSTs JSON to a URL you give it.
+- `track()` is free. It returns immediately; everything happens on an actor
+  in the background.
+- Nothing is lost. Unsent events are written to disk atomically and reloaded
+  on the next launch. They leave disk only after your server says OK.
+- Events ship in batches: when the batch fills, on a timer, and when the app
+  goes to the background (under a background task assertion, so iOS gives
+  the upload time to finish).
+- Failures retry with exponential backoff and jitter. After
+  `maxRetryAttempts` the batch is dropped and you are told about it through
+  `onError`. Nothing fails silently.
+- You own the instance. No singletons, no swizzling, no global state.
 
 ## Install
 
-**Swift Package Manager**
+Swift Package Manager:
 
 ```swift
 .package(url: "https://github.com/nimish-khandelwal/EventPipe.git", from: "0.1.0")
 ```
 
-**CocoaPods**
+CocoaPods:
 
 ```ruby
 pod 'EventPipe', '~> 0.1'
@@ -70,24 +65,35 @@ pod 'EventPipe', '~> 0.1'
 
 ## Using it
 
+Create one pipe and keep it alive, for example in your `App` struct or app
+delegate:
+
 ```swift
-// 1. Create one instance and keep it alive (e.g. in your App / AppDelegate).
 let pipe = EventPipe(endpoint: collectURL, configuration: .default)
+```
 
-// 2. Track from anywhere, any thread.
+Track from anywhere, any thread. Property values can be strings, numbers or
+bools, written as literals:
+
+```swift
 pipe.track("purchase", properties: ["sku": "abc", "price": 9.99])
+```
 
-// 3. Optional: force a send (before logout, in tests). Usually not needed.
+Force a send when you need one, for example before logout or in tests.
+Normally you never call this; the timer and the background flush cover it:
+
+```swift
 await pipe.flush()
 ```
 
-Events are POSTed as:
+Your server receives a POST like this:
 
 ```json
 { "events": [ { "id": "…", "name": "purchase", "timestamp": "…", "properties": { … } } ] }
 ```
 
-`id` is a UUID that stays the same across retries — dedupe on it server-side.
+The `id` is a UUID that stays the same across retries, so deduplicate on it
+server-side and crash-related duplicates disappear.
 
 ## Configuration
 
@@ -95,37 +101,40 @@ Events are POSTed as:
 var config = EventPipeConfiguration.default
 config.batchSize = 50          // send when this many are queued (default 20)
 config.flushInterval = 60      // or at least every N seconds (default 30)
-config.maxRetryAttempts = 3    // give up on a batch after N failures (default 5)
-config.onError = { error in    // every failure lands here — set this!
+config.maxRetryAttempts = 3    // drop a batch after N failures (default 5)
+config.onError = { error in    // every failure lands here — please set this
     print(error)
 }
 let pipe = EventPipe(endpoint: collectURL, configuration: config)
 ```
 
-Also available: `retryBaseDelay`, `retryMaxDelay`, `maxQueuedEvents`
-(disk cap), `storageDirectory`.
+Also available: `retryBaseDelay`, `retryMaxDelay`, `maxQueuedEvents` (the
+disk cap) and `storageDirectory`.
 
-Errors you can get in `onError`: `serverRejected`, `transport`,
-`encodingFailed`, `storageFailed`, `batchDropped`, `queueOverflowed`.
+`onError` can report: `serverRejected`, `transport`, `encodingFailed`,
+`storageFailed`, `batchDropped`, `queueOverflowed`.
 
-## Quick troubleshooting
+## If something looks wrong
 
-- **Nothing arrives?** Set `onError` first. If it's silent, you're probably
-  still buffering — wait past `flushInterval` or call `flush()`.
-- **`serverRejected`** → your endpoint refused the JSON. Check schema / auth
-  (EventPipe sends no auth headers; use the URL or a proxy).
-- **`transport`** → network / ATS. Endpoint must be HTTPS.
-- **Duplicates after a crash?** Expected; dedupe on event `id`.
-- **`batchDropped`** → server failed `maxRetryAttempts` times. Raise it if
-  your backend has long outages.
+- **Nothing arrives at the server.** Set `onError` first. If it stays
+  silent, the events are probably still buffering; wait past
+  `flushInterval` or call `flush()`.
+- **`serverRejected`.** Your endpoint refused the JSON. Check the schema and
+  auth. EventPipe sends no auth headers; put a token in the URL or behind a
+  proxy.
+- **`transport`.** Network or ATS. The endpoint needs to be HTTPS.
+- **Duplicates after a crash.** Expected, by design. Dedupe on the event
+  `id`.
+- **`batchDropped`.** The server failed `maxRetryAttempts` times in a row.
+  Raise the limit if your backend has long outages.
 
 ## More
 
-- Performance numbers & methodology: [PERFORMANCE.md](PERFORMANCE.md)
-- Supported OS versions: [COMPATIBILITY.md](COMPATIBILITY.md)
-- Full docs: **Product → Build Documentation** in Xcode, or
+- Binary size and leak measurements, with methodology: [PERFORMANCE.md](PERFORMANCE.md)
+- Supported OS versions and deprecation policy: [COMPATIBILITY.md](COMPATIBILITY.md)
+- Full docs: *Product → Build Documentation* in Xcode, or
   `swift package generate-documentation`
-- Sample SwiftUI app: `Examples/`
+- Sample SwiftUI app with a UI test of the background flush: `Examples/`
 
 ## License
 
